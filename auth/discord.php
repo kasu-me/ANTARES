@@ -46,6 +46,8 @@ if(get('code')) {
 		die("認証プロセスに問題が発生しました。もう一度やり直してください。");
 	}
 	$logout_token = $token->access_token;
+	//ログイン（権限変更）時のみセッション固定攻撃対策としてIDを再生成する
+	session_regenerate_id(true);
 	$_SESSION['access_token'] = $token->access_token;
 
 	header('Location: ' . $_SERVER['PHP_SELF']);
