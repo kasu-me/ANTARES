@@ -25,7 +25,8 @@ $PAK_LINK="https://example.com/simutrans/paksets.zip";//paksetのダウンロー
 
 //pak追加申請関連
 $TEMPORARY_PAK_FILE_DIRECTORY_PATH="/home/example/pak/files";//追加申請されたpakを一時的に置いておくディレクトリのパス
-$TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH="/home/example/pak/pak-list.csv";
+$TEMPORARY_PAK_FILE_LIST_DB_FILE_PATH="/home/example/pak/pak-list.sqlite3";//追加申請の情報を記録するSQLiteデータベースファイルのパス
+$TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH="/home/example/pak/pak-list.csv";//(旧形式)CSVのパス。DB作成時に1度だけ内容を取り込みます
 
 //Discord OAuth2設定
 $DISCORD_OAUTH2_CLIENT_ID="9999999999999999999";

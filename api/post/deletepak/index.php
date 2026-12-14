@@ -3,6 +3,7 @@ session_start();
 include($_SERVER["DOCUMENT_ROOT"]."/settings.php");
 include($_SERVER["DOCUMENT_ROOT"]."/common/common.php");
 include($_SERVER["DOCUMENT_ROOT"]."/auth/common.php");
+include($_SERVER["DOCUMENT_ROOT"]."/common/pakdb.php");
 
 onlyAllowAuthenticated();
 
@@ -27,27 +28,15 @@ if ($filename !== $_POST["fileName"] || strpos($filename, '..') !== false) {
 $filename = preg_replace('/[,\n\s]/', '', substr(escapeshellarg($filename), 1, -1));
 $fileFullPath=$TEMPORARY_PAK_FILE_DIRECTORY_PATH."/".$filename;
 
-//pak追加申請リストファイルの読み込み
-$temporaryPakFileList=file_get_contents($TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH);
-$deleteTarget="";
-foreach (explode("\n",$temporaryPakFileList) as $key => $value) {
-	$addedPakInfo=explode(",",$value);
-	if(count($addedPakInfo)!=3){
-		continue;
-	}
-	if($addedPakInfo[1]==$filename){
-		$deleteTarget=$value;
-		break;
-	}
-}
-if($deleteTarget==""){
+//申請DBから削除
+$db=getPakRequestDB();
+$statement=$db->prepare("DELETE FROM pak_requests WHERE file_name = ?");
+$statement->execute([$filename]);
+if($statement->rowCount()==0){
 	header('HTTP/1.0 404');
 	echo '{"message":"指定されたファイルの申請情報が見つかりません。","type":"error"}';
 	exit();
 }
-//申請リストから削除
-$temporaryPakFileList=str_replace($deleteTarget."\n","",$temporaryPakFileList);
-file_put_contents($TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH,$temporaryPakFileList);
 
 //ファイル削除
 exec("rm -rf ".$fileFullPath);

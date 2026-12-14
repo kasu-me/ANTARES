@@ -143,12 +143,15 @@ if(isLoginAndMember()){
 				<th>ファイル名</th>
 				<th>説明</th>
 				<th>申請者</th>
+				<th>申請日時</th>
+				<th>ステータス</th>
 				<th>操作</th>
 			</tr>
 		</thead>
 		<tr class="pak-list">
-			<td class="number"></td><td class="file-name"></td><td class="description"></td><td class="author"></td><td class="controll"><button class="icon delete-button red"></button></td>
+			<td class="number"></td><td class="file-name"></td><td class="description"></td><td class="author"></td><td class="requested-at"></td><td class="status"></td><td class="controll"><button class="icon delete-button red"></button></td>
 		</tr>
+		<label class="pak-status-filter-item"><input type="checkbox"><span></span></label>
 		<div class="message">
 			<div class="message-content"></div><div class="message-close-button icon"></div>
 		</div>
@@ -160,6 +163,8 @@ if(isLoginAndMember()){
 			<div><input id="add-pak-description-box" placeholder="説明"></div>
 		</div>
 		<div class="pak-add-list-dialog">
+			<div id="pak-add-list-message-area" class="dialog-message-area"></div>
+			<div id="pak-status-filter" class="pak-status-filter"><span class="pak-status-filter-title">表示するステータス:</span></div>
 			<div id="pak-add-list-container"><table id="pak-add-list-table"></table></div>
 			<div id="pak-not-exists-message-area"></div>
 		</div>

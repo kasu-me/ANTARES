@@ -412,9 +412,49 @@ form#pak-add-file {
 		}
 	}
 
-	& input {
+	& input:not([type="checkbox"]) {
 		width: 100%;
 	}
+}
+
+/* pak追加申請一覧: ステータスフィルター */
+.pak-status-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1.0rem;
+
+	& .pak-status-filter-item {
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		white-space: nowrap;
+	}
+}
+
+/* pak追加申請一覧: ステータス列 */
+table td.requested-at,
+table td.status {
+	white-space: nowrap;
+}
+
+.pak-status-select {
+	font-size: 1rem;
+	padding: 0.25rem;
+}
+
+tr.pak-list[data-status="rejected"] td.status {
+	color: #f00;
+}
+
+tr.pak-list[data-status="approved"] td.status,
+tr.pak-list[data-status="applied"] td.status {
+	color: var(--button-face);
+}
+
+tr.pak-list[data-status="applied"] {
+	color: #888;
 }
 
 @media screen and (max-width:768px) {

@@ -80,6 +80,14 @@ window.addEventListener("load", () => {
 	const pakNotExistsMessageArea = document.getElementById("pak-not-exists-message-area");
 	//申請受理済pak一覧テーブル
 	const pakAddListTable = document.getElementById("pak-add-list-table");
+	//申請受理済pak一覧ダイアログ内のメッセージ表示場所
+	const pakAddListMessageArea = document.getElementById("pak-add-list-message-area");
+	//ステータスフィルターを表示する場所
+	const pakStatusFilterArea = document.getElementById("pak-status-filter");
+	//表示対象外とするステータス(デフォルトでは反映済みを非表示)
+	const hiddenPakStatuses = new Set(["applied"]);
+	//直近に取得した申請一覧
+	let pakRequestData = { statuses: [], list: [] };
 
 	function sendSimpleHttpRequest(url, method, body, successCallback, failedCallback) {
 		const option = {
@@ -322,35 +330,122 @@ window.addEventListener("load", () => {
 	//申請受理済Pak一覧ダイアログを定義
 	new Dialog("pakAddListDialog", `申請受理済Pak一覧`, document.querySelectorAll("#dialog-content>.pak-add-list-dialog>*"), [{ "content": "OK", "event": `Dialog.list.pakAddListDialog.off();`, "icon": "", "class": "icon-bef" }], {
 		display: (text) => {
-			const queues = JSON.parse(text);
-			pakAddListTable.innerHTML = "";
-			const template = document.querySelector("template").content.cloneNode(true);
-			pakAddListTable.append(template.querySelector("thead"));
-			queues.list.forEach((addedPakData, i) => {
-				const tr = template.querySelector("tr.pak-list").cloneNode(true);
-				tr.querySelector(".number").innerText = i + 1;
-				tr.querySelector(".file-name").innerText = addedPakData.fileName;
-				tr.querySelector(".description").innerText = addedPakData.description;
-				tr.querySelector(".author").innerText = addedPakData.author;
-				const deleteButton = tr.querySelector(".controll button.delete-button");
-				deleteButton.addEventListener("click", () => {
-					if (confirm(`本当に申請を取り下げてよろしいですか？この操作は取り消せません。(対象ファイル:${addedPakData.fileName})`)) {
-						deletePakList(addedPakData.fileName, deleteButton);
-					}
-				});
-				pakAddListTable.append(tr);
-			});
-			pakNotExistsMessageArea.innerHTML = "";
-			if (queues.list.length == 0) {
-				pakNotExistsMessageArea.innerText = `現在、申請されているPakファイルはありません`;
-				pakAddListTable.classList.add("not-displayed");
-			} else {
-				pakAddListTable.classList.remove("not-displayed");
-			}
-
+			pakRequestData = JSON.parse(text);
+			pakAddListMessageArea.innerHTML = "";
+			renderPakStatusFilter();
+			renderPakAddListTable();
 			Dialog.list.pakAddListDialog.on();
 		}
 	}, true);
+
+	//ステータスコードから表示名を取得
+	function getPakStatusLabel(statusCode) {
+		return pakRequestData.statuses.find(status => status.code == statusCode)?.label ?? statusCode;
+	}
+
+	//ステータスフィルターを描画
+	function renderPakStatusFilter() {
+		pakStatusFilterArea.querySelectorAll(".pak-status-filter-item").forEach(item => item.remove());
+		pakRequestData.statuses.forEach(status => {
+			const template = document.querySelector("template").content.cloneNode(true);
+			const item = template.querySelector(".pak-status-filter-item");
+			const checkbox = item.querySelector("input");
+			checkbox.checked = !hiddenPakStatuses.has(status.code);
+			checkbox.addEventListener("change", () => {
+				if (checkbox.checked) {
+					hiddenPakStatuses.delete(status.code);
+				} else {
+					hiddenPakStatuses.add(status.code);
+				}
+				renderPakAddListTable();
+			});
+			const count = pakRequestData.list.filter(addedPakData => addedPakData.status == status.code).length;
+			item.querySelector("span").innerText = `${status.label}(${count})`;
+			pakStatusFilterArea.append(item);
+		});
+	}
+
+	//申請一覧テーブルを描画(フィルターで非表示にしたステータスは除外)
+	function renderPakAddListTable() {
+		pakAddListTable.innerHTML = "";
+		const template = document.querySelector("template").content.cloneNode(true);
+		pakAddListTable.append(template.querySelector("thead"));
+		const displayedList = pakRequestData.list.filter(addedPakData => !hiddenPakStatuses.has(addedPakData.status));
+		displayedList.forEach((addedPakData, i) => {
+			const tr = template.querySelector("tr.pak-list").cloneNode(true);
+			tr.querySelector(".number").innerText = i + 1;
+			tr.querySelector(".file-name").innerText = addedPakData.fileName;
+			tr.querySelector(".description").innerText = addedPakData.description;
+			tr.querySelector(".author").innerText = addedPakData.author;
+			tr.querySelector(".requested-at").innerText = addedPakData.requestedAt ?? "-";
+			tr.dataset.status = addedPakData.status;
+
+			const statusCell = tr.querySelector(".status");
+			if (isAdminMode) {
+				//管理者はプルダウンでステータスを変更できる
+				const select = document.createElement("select");
+				select.classList.add("pak-status-select");
+				pakRequestData.statuses.forEach(status => {
+					const option = document.createElement("option");
+					option.value = status.code;
+					option.innerText = status.label;
+					select.append(option);
+				});
+				select.value = addedPakData.status;
+				select.addEventListener("change", () => {
+					updatePakStatus(addedPakData, select);
+				});
+				statusCell.append(select);
+			} else {
+				const label = document.createElement("span");
+				label.classList.add("pak-status-label");
+				label.innerText = getPakStatusLabel(addedPakData.status);
+				statusCell.append(label);
+			}
+
+			const deleteButton = tr.querySelector(".controll button.delete-button");
+			deleteButton.addEventListener("click", () => {
+				if (confirm(`本当に申請を取り下げてよろしいですか？この操作は取り消せません。(対象ファイル:${addedPakData.fileName})`)) {
+					deletePakList(addedPakData.fileName, deleteButton);
+				}
+			});
+			pakAddListTable.append(tr);
+		});
+		pakNotExistsMessageArea.innerHTML = "";
+		if (pakRequestData.list.length == 0) {
+			pakNotExistsMessageArea.innerText = `現在、申請されているPakファイルはありません`;
+			pakAddListTable.classList.add("not-displayed");
+		} else if (displayedList.length == 0) {
+			pakNotExistsMessageArea.innerText = `選択したステータスの申請はありません`;
+			pakAddListTable.classList.add("not-displayed");
+		} else {
+			pakAddListTable.classList.remove("not-displayed");
+		}
+	}
+
+	//ステータス変更(管理者によるログイン時のみ)
+	function updatePakStatus(addedPakData, select) {
+		if (!isAdminMode) return;
+		const newStatus = select.value;
+		select.disabled = true;
+		loading.classList.remove("off");
+		const formData = new FormData();
+		formData.append("id", addedPakData.id);
+		formData.append("status", newStatus);
+		sendSimpleHttpRequest(`https://${CURRENT_HOST}/api/post/updatepakstatus/`, "POST", formData, (text) => {
+			loading.classList.add("off");
+			addedPakData.status = newStatus;
+			pakAddListMessageArea.innerHTML = "";
+			showMessage(`ステータスを「${getPakStatusLabel(newStatus)}」に変更しました。(対象ファイル:${addedPakData.fileName})`, "info", pakAddListMessageArea);
+			renderPakStatusFilter();
+			renderPakAddListTable();
+		}, (status, text) => {
+			select.value = addedPakData.status;
+			select.disabled = false;
+			pakAddListMessageArea.innerHTML = "";
+			judgeByHTTPStatus(status, text, true, pakAddListMessageArea);
+		});
+	}
 
 	//申請受理済Pak一覧ダイアログを開く
 	pakAddListButton.addEventListener("click", () => {

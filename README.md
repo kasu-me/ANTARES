@@ -18,9 +18,11 @@ NetSimutransの運営者･参加者向けの各種操作のインタフェー�
 * Pak追加申請取下
 ### サーバ管理者向け機能
 * サーバ強制停止
+* Pak追加申請のステータス変更
 ## 前提条件
 * NetSimutransが稼働しているLinux上でWebサーバが稼働していること
   * 上記環境にPHP8がインストールされていること
+    * PHPのPDO SQLite拡張(pdo_sqlite)が有効になっていること
   * 上記環境にPostgreSQLがインストールされていること
 * [Discord Developer Portal](https://discord.com/developers/applications)より、OAuth認証が利用できるアプリを作成していること
   * 上記アプリに「名前を読み取る」「参加サーバを読み取る」権限が付与されていること
@@ -71,8 +73,10 @@ PakファイルをダウンロードするためのURLを指定してくださ�
 ### Pak追加申請関連
 #### $TEMPORARY_PAK_FILE_DIRECTORY_PATH
 メンバーから追加の申請がなされたファイルを保管しておくディレクトリのパスを指定してください。
+#### $TEMPORARY_PAK_FILE_LIST_DB_FILE_PATH
+メンバーから追加の申請がなされたファイルについての情報(申請者・ファイル名・説明・ステータス・申請日時)を記録するSQLiteデータベースファイルのパスを指定してください。ファイルが存在しない場合は自動で作成されます。Webサーバの実行ユーザが、ファイルとその親ディレクトリの両方に書き込める必要があります。未指定の場合は`$TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH`と同じディレクトリに`pak-list.sqlite3`を作成します。
 #### $TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH
-メンバーから追加の申請がなされたファイルについての情報をCSV形式で記録するファイルのパスを指定してください。
+旧バージョンで追加申請の情報を記録していたCSVファイルのパスです。データベースを新規作成する際に1度だけこのファイルの内容を取り込みます(ステータスは「申請中」になります)。取り込み後はCSVファイルは使用されません。
 ### Discord OAuth2関連
 #### $DISCORD_OAUTH2_CLIENT_ID
 ご自身で作成したDiscordアプリのクライアントIDを指定してください。

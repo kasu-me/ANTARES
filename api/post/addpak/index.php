@@ -3,6 +3,7 @@ session_start();
 include($_SERVER["DOCUMENT_ROOT"]."/settings.php");
 include($_SERVER["DOCUMENT_ROOT"]."/common/common.php");
 include($_SERVER["DOCUMENT_ROOT"]."/auth/common.php");
+include($_SERVER["DOCUMENT_ROOT"]."/common/pakdb.php");
 
 onlyAllowAuthenticated();
 
@@ -36,7 +37,7 @@ if ($filename !== $_FILES["uploadfile"]['name'] || strpos($filename, '..') !== f
 
 $filename = preg_replace('/[,\n\s]/', '', substr(escapeshellarg($filename), 1, -1));
 $fileFullPath=$TEMPORARY_PAK_FILE_DIRECTORY_PATH."/".$filename;
-$description=preg_replace('/[,\n]/', '', $_POST["description"]);
+$description=preg_replace('/[\r\n]/', '', $_POST["description"]);
 
 //一時置き場にアップロードされたファイルを配置
 $result = move_uploaded_file(
@@ -44,30 +45,14 @@ $result = move_uploaded_file(
 	$fileFullPath
 );
 
-//同じ名前のファイルが申請された場合は古い申請を削除
-$temporaryPakFileList=file_get_contents($TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH);
-$deleteTarget="";
-foreach (explode("\n",$temporaryPakFileList) as $key => $value) {
-	$addedPakInfo=explode(",",$value);
-	if(count($addedPakInfo)!=3){
-		continue;
-	}
-	if($addedPakInfo[1]==$filename){
-		$deleteTarget=$value;
-		break;
-	}
-}
-if($deleteTarget!=""){
-	//申請リストから削除
-	$temporaryPakFileList=str_replace($deleteTarget."\n","",$temporaryPakFileList);
-	file_put_contents($TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH,$temporaryPakFileList);
-}
-
-//pak追加申請リストファイルに追記
-file_put_contents($TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH,$_SESSION["name"].",".$filename.",".$description."\n",FILE_APPEND);
-
 //ファイル配置に成功した場合
 if( $result !== false ){
+	//申請DBに登録(同じ名前のファイルが申請済みの場合は新しい申請で上書きし、ステータスを申請中に戻す)
+	$db=getPakRequestDB();
+	$statement=$db->prepare("INSERT INTO pak_requests (author, file_name, description, status, requested_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(file_name) DO UPDATE SET author=excluded.author, description=excluded.description, status=excluded.status, requested_at=excluded.requested_at");
+	$statement->execute([$_SESSION["name"], $filename, $description, PAK_REQUEST_DEFAULT_STATUS, date("Y-m-d H:i:s")]);
+
 	//ZIPの場合解凍
 	if(str_ends_with($filename,".zip")){
 		$dir=substr($fileFullPath,0,-4);

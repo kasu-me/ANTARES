@@ -3,22 +3,30 @@ session_start();
 include($_SERVER["DOCUMENT_ROOT"]."/settings.php");
 include($_SERVER["DOCUMENT_ROOT"]."/common/common.php");
 include($_SERVER["DOCUMENT_ROOT"]."/auth/common.php");
+include($_SERVER["DOCUMENT_ROOT"]."/common/pakdb.php");
 
 onlyAllowAuthenticated();
 
-$queues=explode("\n",trim(file_get_contents($TEMPORARY_PAK_FILE_LIST_CSV_FILE_PATH)));
+$db=getPakRequestDB();
+$rows=$db->query("SELECT id, author, file_name, description, status, requested_at FROM pak_requests ORDER BY requested_at, id")->fetchAll();
 
 $result=[];
+
+//ステータスの一覧(表示順)
+$result["statuses"]=[];
+foreach (PAK_REQUEST_STATUSES as $code => $label) {
+	array_push($result["statuses"],["code"=>$code,"label"=>$label]);
+}
+
 $result["list"]=[];
-foreach ($queues as $key => $value) {
-	$addedPakInfo=explode(",",$value);
-	if(count($addedPakInfo)!=3){
-		continue;
-	}
+foreach ($rows as $row) {
 	$resultElement=[];
-	$resultElement["author"]=$addedPakInfo[0];
-	$resultElement["fileName"]=$addedPakInfo[1];
-	$resultElement["description"]=$addedPakInfo[2];
+	$resultElement["id"]=(int)$row["id"];
+	$resultElement["author"]=$row["author"];
+	$resultElement["fileName"]=$row["file_name"];
+	$resultElement["description"]=$row["description"];
+	$resultElement["status"]=$row["status"];
+	$resultElement["requestedAt"]=$row["requested_at"];
 	array_push($result["list"],$resultElement);
 }
 
